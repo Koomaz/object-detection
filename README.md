@@ -1,113 +1,113 @@
-# Детекция ноутбуков и телефонов: YOLO26m vs RF-DETR Medium
+# Laptop and Phone Detection: YOLO26m vs RF-DETR Medium
 
-Учебный проект по курсу «Введение в ИИ»: дообучение и сравнение двух детекторов
-на собственном датасете из 2 классов — `laptop` и `cell phone`.
+Educational project for the "Introduction to AI" course: fine-tuning and comparing two detectors
+on a custom 2-class dataset — `laptop` and `cell phone`.
 
-## Что сделано
+## What Was Done
 
-1. **Разметка.** 200 фото были предварительно размечены моделью **Grounding DINO**
-   (`batch_grounding.py`), результат — `results/grounding/coco_preannotation.json`.
-   Далее разметка проверена и доведена вручную (`instances_Train1.json`, `instances_Train2.json`).
-2. **Подготовка датасета.** `prepare_dataset.py` конвертирует COCO-разметку в YOLO-формат
-   и делит данные 70/15/15 (seed=42).
-3. **QA разметки.** `verify_mapping.py` проверял, что `file_name ↔ bbox` согласованы
-   (файл существует, размеры кадра совпадают с json, боксы не вылезают за кадр).
-4. **Обучение.** Две модели, по два прогона каждая (без аугментаций и с аугментациями).
-5. **Оценка.** Сравнение по mAP на валидации + качественное сравнение предсказаний
-   на тестовой выборке (`results/yolo/`, `results/detr/`, `results/*_detections.csv`).
+1. **Annotation.** 200 photos were pre-annotated with the **Grounding DINO** model
+   (`batch_grounding.py`); the result is `results/grounding/coco_preannotation.json`.
+   The annotations were then reviewed and refined manually (`instances_Train1.json`, `instances_Train2.json`).
+2. **Dataset preparation.** `prepare_dataset.py` converts the COCO annotations to YOLO format
+   and splits the data 70/15/15 (seed=42).
+3. **Annotation QA.** `verify_mapping.py` checked that `file_name ↔ bbox` are consistent
+   (the file exists, image dimensions match the JSON, boxes do not extend beyond the frame).
+4. **Training.** Two models, two runs each (without and with augmentations).
+5. **Evaluation.** Comparison by validation mAP + qualitative comparison of predictions
+   on the test set (`results/yolo/`, `results/detr/`, `results/*_detections.csv`).
 
-## Датасет
+## Dataset
 
-| Сплит | Изображений | Laptop | Cell phone | Всего боксов |
+| Split | Images | Laptop | Cell phone | Total boxes |
 |---|---|---|---|---|
 | train | 138 | 199 | 128 | 327 |
 | valid | 29 | 28 | 29 | 57 |
 | test | 31 | 40 | 22 | 62 |
-| **итого** | **198** | **267** | **179** | **446** |
+| **total** | **198** | **267** | **179** | **446** |
 
-- Формат: YOLO (`label` — `class cx cy w h`, нормированные координаты).
-- Исходные фото — 5712×4284 (смартфон). В репозитории изображения перекодированы
-  до длинной стороны 1600 px, чтобы держать размер репозитория разумным
-  (`_build/make_light_dataset.py`); разметка при этом не меняется, т.к. координаты нормированные.
-- `dataset/data.yaml` — конфиг с относительными путями.
+- Format: YOLO (`label` — `class cx cy w h`, normalized coordinates).
+- Original photos are 5712×4284 (smartphone). In the repository, images are re-encoded
+  to a long edge of 1600 px to keep the repository size reasonable
+  (`_build/make_light_dataset.py`); the annotations remain unchanged because the coordinates are normalized.
+- `dataset/data.yaml` — config with relative paths.
 
-## Модели и конфигурации
+## Models and Configurations
 
 | | YOLO26m | RF-DETR Medium |
 |---|---|---|
-| База | ultralytics `yolo26m.pt` | `rf-detr-medium.pth` (DINOv2 encoder) |
-| Скрипт | `train_yolo.py` | `train_rfdetr.py` |
-| Эпохи | 60 (patience=20) | 40 |
+| Base | ultralytics `yolo26m.pt` | `rf-detr-medium.pth` (DINOv2 encoder) |
+| Script | `train_yolo.py` | `train_rfdetr.py` |
+| Epochs | 60 (patience=20) | 40 |
 | Batch / LR | 8 / 5e-4 (AdamW) | 4 / 1e-4 (AdamW) |
-| Разрешение | 640 | 576 |
-| Аугментации (прогон `_aug`) | mosaic, mixup, HSV, affine (deg 20, scale 0.7), erasing 0.3, close_mosaic=20 | встроенные аугментации RF-DETR + `scale_jitter` |
-| Заморозка | freeze=10 | — |
+| Resolution | 640 | 576 |
+| Augmentations (`_aug` run) | mosaic, mixup, HSV, affine (deg 20, scale 0.7), erasing 0.3, close_mosaic=20 | built-in RF-DETR augmentations + `scale_jitter` |
+| Freezing | freeze=10 | — |
 
-## Результаты (валидация, 29 изображений / 57 боксов)
+## Results (Validation, 29 Images / 57 Boxes)
 
-| Модель | Прогон | Эпох | Лучшая эпоха | mAP@50 | mAP@50-95 | Precision | Recall |
+| Model | Run | Epochs | Best epoch | mAP@50 | mAP@50-95 | Precision | Recall |
 |---|---|---|---|---|---|---|---|
-| YOLO26m | без аугм. (`yolo26m_ft-3`) | 35 | 25 | 0.733 | 0.457 | 0.729 | 0.704 |
-| YOLO26m | с аугм. (`yolo26m_ft_aug`) | 41 | 21 | 0.878 | **0.538** | 0.776 | 0.882 |
-| RF-DETR Medium | без аугм. (`rfdetr_medium_ft`) | 40 | 15 | 0.928 | 0.865 | 0.930 | 0.896 |
-| RF-DETR Medium | с аугм. (`rfdetr_medium_ft_aug`) | 40 | 34 | 0.916 | **0.872** | 0.868 | 0.913 |
+| YOLO26m | no aug. (`yolo26m_ft-3`) | 35 | 25 | 0.733 | 0.457 | 0.729 | 0.704 |
+| YOLO26m | with aug. (`yolo26m_ft_aug`) | 41 | 21 | 0.878 | **0.538** | 0.776 | 0.882 |
+| RF-DETR Medium | no aug. (`rfdetr_medium_ft`) | 40 | 15 | 0.928 | 0.865 | 0.930 | 0.896 |
+| RF-DETR Medium | with aug. (`rfdetr_medium_ft_aug`) | 40 | 34 | 0.916 | **0.872** | 0.868 | 0.913 |
 
-> Метрики YOLO — из `results.csv` (ultralytics), RF-DETR — из `metrics.csv` (собственный
-> val-эвалюатор тренера). Абсолютные значения между трекерами сравнимы лишь приблизительно;
-> для отчёта важнее относительная динамика «до/после дообучения» и поведение на реальных кадрах.
+> YOLO metrics come from `results.csv` (ultralytics), RF-DETR metrics from `metrics.csv` (the trainer's own
+> val evaluator). Absolute values across trackers are only approximately comparable;
+> for the report, the relative before/after fine-tuning dynamics and behavior on real frames matter more.
 
-**Выводы**
-- Дообучение дало основной прирост обеим моделям; аугментации заметно помогли YOLO
-  (mAP@50-95: 0.457 → 0.538), для RF-DETR — в пределах шума (0.865 → 0.872).
-- RF-DETR Medium даёт более высокие и «уверенные» детекции: на одних и тех же кадрах
-  уверенность выше (0.974 vs 0.642 на `001.jpg`), нет пропусков из 16 кадров,
-  тогда как YOLO пропустил `004.jpg` и выдал дублирующиеся рамки на `001/008/012`
-  (см. `results/yolo_detections.csv` vs `results/detr_detections.csv`).
-- Стоимость: RF-DETR Medium существенно тяжелее (≈130 MB весов, 576 px вход) против
-  ≈42 MB у YOLO26m при 640 px.
+**Conclusions**
+- Fine-tuning provided the main improvement for both models; augmentations helped YOLO
+  noticeably (mAP@50-95: 0.457 → 0.538), while for RF-DETR the difference is within noise (0.865 → 0.872).
+- RF-DETR Medium produces higher and "more confident" detections: on the same frames,
+  confidence is higher (0.974 vs 0.642 on `001.jpg`), with no misses across 16 frames,
+  whereas YOLO missed `004.jpg` and produced duplicate boxes on `001/008/012`
+  (see `results/yolo_detections.csv` vs `results/detr_detections.csv`).
+- Cost: RF-DETR Medium is substantially heavier (≈130 MB of weights, 576 px input) versus
+  ≈42 MB for YOLO26m at 640 px.
 
-## Структура репозитория
+## Repository Structure
 
 ```
 .
-├── dataset/                     # датасет в YOLO-формате (train/valid/test + data.yaml)
-├── instances_Train1.json        # ручная COCO-разметка (часть 1)
-├── instances_Train2.json        # ручная COCO-разметка (часть 2)
+├── dataset/                     # dataset in YOLO format (train/valid/test + data.yaml)
+├── instances_Train1.json        # manual COCO annotations (part 1)
+├── instances_Train2.json        # manual COCO annotations (part 2)
 ├── results/
-│   ├── grounding/coco_preannotation.json   # предразметка Grounding DINO
-│   ├── yolo/001-016.jpg                    # предсказания YOLO на тестовых кадрах
-│   ├── detr/001-016.jpg                    # предсказания RF-DETR на тех же кадрах
-│   ├── yolo_detections.csv                 # детекции YOLO (класс, conf, bbox)
-│   └── detr_detections.csv                 # детекции RF-DETR (класс, conf, bbox)
+│   ├── grounding/coco_preannotation.json   # Grounding DINO pre-annotation
+│   ├── yolo/001-016.jpg                    # YOLO predictions on test frames
+│   ├── detr/001-016.jpg                    # RF-DETR predictions on the same frames
+│   ├── yolo_detections.csv                 # YOLO detections (class, conf, bbox)
+│   └── detr_detections.csv                 # RF-DETR detections (class, conf, bbox)
 ├── runs/
-│   ├── detect/runs/finetune/yolo26m_ft_aug/    # кривые, матрица ошибок, батчи, results.csv
-│   ├── detect/runs/finetune/yolo26m_ft-3/      # то же для прогона без аугментаций
+│   ├── detect/runs/finetune/yolo26m_ft_aug/    # curves, confusion matrix, batches, results.csv
+│   ├── detect/runs/finetune/yolo26m_ft-3/      # same for the run without augmentations
 │   └── finetune/rfdetr_medium_ft{,_aug}/       # metrics.csv, training_config.json, hparams.yaml
-├── train_yolo.py / train_rfdetr.py # обучение
-├── prepare_dataset.py             # COCO → YOLO + сплиты
-├── verify_mapping.py              # QA разметки
-├── evaluate_test.py               # mAP на тесте (torchmetrics), до/после
-├── batch_yolo.py / batch_detr.py / batch_grounding.py   # инференс на пачках фото
-├── heic2jpeg.py / rename_photos.py                      # подготовка фото
+├── train_yolo.py / train_rfdetr.py # training
+├── prepare_dataset.py             # COCO → YOLO + splits
+├── verify_mapping.py              # annotation QA
+├── evaluate_test.py               # test mAP (torchmetrics), before/after
+├── batch_yolo.py / batch_detr.py / batch_grounding.py   # inference on batches of photos
+├── heic2jpeg.py / rename_photos.py                      # photo preparation
 └── README.md
 ```
 
-Веса (`*.pt`, `*.pth`, `*.ckpt`), `.venv/`, `mlruns/` и исходные фото в полном разрешении
-в репозиторий не включены — см. `.gitignore`.
+Weights (`*.pt`, `*.pth`, `*.ckpt`), `.venv/`, `mlruns/`, and full-resolution source photos
+are not included in the repository — see `.gitignore`.
 
-## Воспроизведение
+## Reproduction
 
 ```bash
 pip install -r requirements.txt
 
-python prepare_dataset.py        # собрать data/det_dataset из json
-python verify_mapping.py         # проверить разметку
+python prepare_dataset.py        # build data/det_dataset from json
+python verify_mapping.py         # check the annotations
 python train_yolo.py             # -> runs/finetune/yolo26m_ft_aug
 python train_rfdetr.py           # -> runs/finetune/rfdetr_medium_ft_aug
-python evaluate_test.py          # mAP на тестовой выборке
+python evaluate_test.py          # mAP on the test set
 ```
 
-## Инструменты
+## Tools
 
 Python 3.13, PyTorch 2.14 (CUDA 12.6), ultralytics 8.4, rfdetr, Grounding DINO,
-torchmetrics, OpenCV, Pillow. Обучение — одна RTX 4060 Laptop (8 GB).
+torchmetrics, OpenCV, Pillow. Training — one RTX 4060 Laptop (8 GB).
